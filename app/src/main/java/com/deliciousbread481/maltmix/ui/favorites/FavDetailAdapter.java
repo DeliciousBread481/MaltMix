@@ -18,7 +18,7 @@ import com.deliciousbread481.maltmix.R;
 import com.deliciousbread481.maltmix.model.Song;
 import com.deliciousbread481.maltmix.util.LocalFavStore;
 import com.deliciousbread481.maltmix.util.LogDialog;
-import com.google.android.material.bottomsheet.BottomSheetDialog;  
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,9 +37,9 @@ public class FavDetailAdapter extends RecyclerView.Adapter<FavDetailAdapter.View
         this.context = context;
         this.localStore = new LocalFavStore(context);
     }
-    
-    public void setFolderName(String folderName) {  
-        this.folderName = folderName;  
+
+    public void setFolderName(String folderName) {
+        this.folderName = folderName;
     }
 
     public void attachTouchHelper(ItemTouchHelper helper) {
@@ -68,10 +68,10 @@ public class FavDetailAdapter extends RecyclerView.Adapter<FavDetailAdapter.View
         songs.add(to, s);
         notifyItemMoved(from, to);
     }
-    
-    public void reverseAll() {  
-        Collections.reverse(songs);  
-        notifyDataSetChanged();  
+
+    public void reverseAll() {
+        Collections.reverse(songs);
+        notifyDataSetChanged();
     }
 
     @NonNull
@@ -106,47 +106,47 @@ public class FavDetailAdapter extends RecyclerView.Adapter<FavDetailAdapter.View
         }
     }
 
-    private void showMenu(ViewHolder h, Song song) {  
-        BottomSheetDialog sheet = new BottomSheetDialog(context);  
-        View content = LayoutInflater.from(context)  
-                .inflate(R.layout.bottom_sheet_song_options, null);  
-        sheet.setContentView(content);  
-  
-        TextView title = content.findViewById(R.id.sheetTitle);  
-        title.setText(song.getTitle() + " - " + song.getArtist());  
-  
-        content.findViewById(R.id.optionAddToFolder)  
-                .setOnClickListener(v -> {  
-                    sheet.dismiss();  
-                    showAddToFolderDialog(song);  
-                });  
-  
-        View optionRemove = content.findViewById(R.id.optionRemove);  
-        if (folderName == null) {  
-            optionRemove.setVisibility(View.GONE);  
-        } else {  
-            optionRemove.setOnClickListener(v -> {  
-                sheet.dismiss();  
-                new AlertDialog.Builder(context)  
-                        .setTitle("删除曲目")  
-                        .setMessage("确定从「" + folderName + "」中删除\n"  
-                                + song.getTitle() + " 吗？")  
-                        .setPositiveButton("删除", (d, w) -> removeSong(h, song))  
-                        .setNegativeButton("取消", null)  
-                        .show();  
-            });  
-        }  
-  
-        sheet.show();  
-    }  
-  
-    private void removeSong(ViewHolder h, Song song) {  
-        int pos = h.getBindingAdapterPosition();  
-        if (pos == RecyclerView.NO_POSITION) return;  
-        songs.remove(pos);  
-        notifyItemRemoved(pos);  
-        localStore.removeSong(folderName, song);  
-        LogDialog.toast(context, "已删除「" + song.getTitle() + "」");  
+    private void showMenu(ViewHolder h, Song song) {
+        BottomSheetDialog sheet = new BottomSheetDialog(context);
+        View content = LayoutInflater.from(context)
+                .inflate(R.layout.bottom_sheet_song_options, null);
+        sheet.setContentView(content);
+
+        TextView title = content.findViewById(R.id.sheetTitle);
+        title.setText(song.getTitle() + " - " + song.getArtist());
+
+        content.findViewById(R.id.optionAddToFolder)
+                .setOnClickListener(v -> {
+                    sheet.dismiss();
+                    showAddToFolderDialog(song);
+                });
+
+        View optionRemove = content.findViewById(R.id.optionRemove);
+        if (folderName == null) {
+            optionRemove.setVisibility(View.GONE);
+        } else {
+            optionRemove.setOnClickListener(v -> {
+                sheet.dismiss();
+                new AlertDialog.Builder(context)
+                        .setTitle("删除曲目")
+                        .setMessage("确定从「" + folderName + "」中删除\n"
+                                + song.getTitle() + " 吗？")
+                        .setPositiveButton("删除", (d, w) -> removeSong(h, song))
+                        .setNegativeButton("取消", null)
+                        .show();
+            });
+        }
+
+        sheet.show();
+    }
+
+    private void removeSong(ViewHolder h, Song song) {
+        int pos = h.getBindingAdapterPosition();
+        if (pos == RecyclerView.NO_POSITION) return;
+        songs.remove(pos);
+        notifyItemRemoved(pos);
+        localStore.removeSong(folderName, song);
+        LogDialog.toast(context, "已删除「" + song.getTitle() + "」");
     }
 
     private void showAddToFolderDialog(Song song) {
@@ -158,14 +158,14 @@ public class FavDetailAdapter extends RecyclerView.Adapter<FavDetailAdapter.View
         String[] arr = folders.toArray(new String[0]);
         new AlertDialog.Builder(context)
                 .setTitle("收藏到")
-                .setItems(arr, (d, which) -> {  
-                    String folderName = arr[which];  
-                    boolean ok = localStore.addSong(folderName, song);  
-                    if (ok) {  
-                        LogDialog.toast(context, "已加入「" + folderName + "」");  
-                    } else {  
-                        LogDialog.toast(context, "「" + folderName + "」里已有此歌曲");  
-                    }  
+                .setItems(arr, (d, which) -> {
+                    String folderName = arr[which];
+                    boolean ok = localStore.addSong(folderName, song);
+                    if (ok) {
+                        LogDialog.toast(context, "已加入「" + folderName + "」");
+                    } else {
+                        LogDialog.toast(context, "「" + folderName + "」里已有此歌曲");
+                    }
                 })
                 .setNegativeButton("取消", null)
                 .show();

@@ -31,10 +31,10 @@ public class PlaylistAdapter extends ListAdapter<Song, PlaylistAdapter.ViewHolde
                 }
             };
 
-    public PlaylistAdapter(PlayerViewModel viewModel, Runnable onSongClick) {  
-        super(DIFF_CALLBACK);  
-        this.viewModel = viewModel;  
-        this.onSongClick = onSongClick;  
+    public PlaylistAdapter(PlayerViewModel viewModel, Runnable onSongClick) {
+        super(DIFF_CALLBACK);
+        this.viewModel = viewModel;
+        this.onSongClick = onSongClick;
     }
 
     @NonNull
@@ -58,9 +58,9 @@ public class PlaylistAdapter extends ListAdapter<Song, PlaylistAdapter.ViewHolde
             }
         });
 
-        holder.itemView.setOnClickListener(v -> {  
-            viewModel.playSong(song);  
-            if (onSongClick != null) onSongClick.run();  
+        holder.itemView.setOnClickListener(v -> {
+            viewModel.playSong(song);
+            if (onSongClick != null) onSongClick.run();
         });
     }
 

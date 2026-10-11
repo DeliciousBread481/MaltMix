@@ -1,6 +1,10 @@
 package com.deliciousbread481.maltmix.ui.player;
 
 import android.app.Application;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
@@ -12,12 +16,12 @@ import com.deliciousbread481.maltmix.api.BiliApi;
 import com.deliciousbread481.maltmix.api.BiliAuthManager;
 import com.deliciousbread481.maltmix.api.NeteaseApiClient;
 import com.deliciousbread481.maltmix.api.NeteaseAuthManager;
-import com.deliciousbread481.maltmix.model.Song;  
-import com.deliciousbread481.maltmix.player.PlayerManager;  
-import com.deliciousbread481.maltmix.util.PlaylistStore;  
-  
-import java.util.ArrayList;  
-import java.util.List;  
+import com.deliciousbread481.maltmix.model.Song;
+import com.deliciousbread481.maltmix.player.PlayerManager;
+import com.deliciousbread481.maltmix.util.PlaylistStore;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 public class PlayerViewModel extends AndroidViewModel {
@@ -31,21 +35,25 @@ public class PlayerViewModel extends AndroidViewModel {
         return instance;
     }
 
-    public static final int MODE_SEQUENTIAL = 0;  
-    public static final int MODE_SHUFFLE = 1;  
-    public static final int MODE_REPEAT_ONE = 2;  
-  
-    private final MutableLiveData<Song> currentSong = new MutableLiveData<>();  
-    private final MutableLiveData<List<Song>> playlist = new MutableLiveData<>(new ArrayList<>());  
-    private final MutableLiveData<Boolean> isPlaying = new MutableLiveData<>(false);  
-    private final MutableLiveData<String> errorMessage = new MutableLiveData<>();  
-    private final MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);  
-    private final MutableLiveData<Integer> playMode = new MutableLiveData<>(MODE_SEQUENTIAL);  
-  
-    private final PlayerManager playerManager;  
-    private final Random random = new Random();  
+    public static final int MODE_SEQUENTIAL = 0;
+    public static final int MODE_SHUFFLE = 1;
+    public static final int MODE_REPEAT_ONE = 2;
+
+    private final MutableLiveData<Song> currentSong = new MutableLiveData<>();
+    private final MutableLiveData<List<Song>> playlist = new MutableLiveData<>(new ArrayList<>());
+    private final MutableLiveData<Boolean> isPlaying = new MutableLiveData<>(false);
+    private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<Integer> playMode = new MutableLiveData<>(MODE_SEQUENTIAL);
+
+    private PowerManager.WakeLock fetchWakeLock;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private final PlayerManager playerManager;
+    private final Random random = new Random();
     private int currentIndex = -1;
-    
+    private boolean neteaseRefetched;
+
     public PlayerManager getPlayerManager() { return playerManager; }
 
     public PlayerViewModel(@NonNull Application application) {
@@ -57,29 +65,43 @@ public class PlayerViewModel extends AndroidViewModel {
             NeteaseApiClient.setCookie(na.getCookie());
         }
 
-        playerManager.getPlayer().addListener(new Player.Listener() {  
-            @Override  
-            public void onIsPlayingChanged(boolean playing) {  
-                isPlaying.setValue(playing);  
-            }  
-  
-            @Override  
-            public void onPlaybackStateChanged(int playbackState) {  
-                if (playbackState == Player.STATE_ENDED) {  
-                    playNextInternal(true);  
-                }  
-            }  
-        });  
-  
-        playerManager.setErrorListener(message -> errorMessage.postValue(message));  
-  
-        playMode.setValue(PlaylistStore.loadMode(application));  
-        List<Song> saved = PlaylistStore.loadList(application);  
-        if (!saved.isEmpty()) {  
-            playlist.setValue(saved);  
-            int idx = PlaylistStore.loadIndex(application);  
-            currentIndex = (idx >= 0 && idx < saved.size()) ? idx : 0;  
-            currentSong.setValue(saved.get(currentIndex));  
+        playerManager.getPlayer().addListener(new Player.Listener() {
+            @Override
+            public void onIsPlayingChanged(boolean playing) {
+                isPlaying.setValue(playing);
+            }
+
+            @Override
+            public void onPlaybackStateChanged(int playbackState) {
+                if (playbackState == Player.STATE_ENDED) {
+                    playNextInternal(true);
+                }
+            }
+        });
+
+        playerManager.setErrorListener(message -> {
+            Song cur = currentSong.getValue();
+            if (cur != null && message != null && message.contains("403")) {
+                cur.setPlayUrl(null);
+                if ("bilibili".equals(cur.getSource())) {
+                    fetchBiliAndPlay(cur);
+                    return;
+                }
+                if ("netease".equals(cur.getSource())) {
+                    fetchNeteaseAndPlay(cur);
+                    return;
+                }
+            }
+            errorMessage.postValue(message);
+        });
+
+        playMode.setValue(PlaylistStore.loadMode(application));
+        List<Song> saved = PlaylistStore.loadList(application);
+        if (!saved.isEmpty()) {
+            playlist.setValue(saved);
+            int idx = PlaylistStore.loadIndex(application);
+            currentIndex = (idx >= 0 && idx < saved.size()) ? idx : 0;
+            currentSong.setValue(saved.get(currentIndex));
         }
     }
 
@@ -102,66 +124,66 @@ public class PlayerViewModel extends AndroidViewModel {
         playerManager.togglePlayPause();
     }
 
-    public void playNext() {  
-        playNextInternal(false);  
-    }  
-  
-    private void playNextInternal(boolean autoAdvance) {  
-        List<Song> list = playlist.getValue();  
-        if (list == null || list.isEmpty()) return;  
-  
-        Integer mode = playMode.getValue();  
-        if (mode != null && mode == MODE_REPEAT_ONE && autoAdvance) {  
-            playSong(list.get(Math.max(currentIndex, 0)));  
-            return;  
-        }  
-        if (mode != null && mode == MODE_SHUFFLE) {  
-            if (list.size() == 1) {  
-                playSong(list.get(0));  
-            } else {  
-                int next;  
-                do {  
-                    next = random.nextInt(list.size());  
-                } while (next == currentIndex);  
-                currentIndex = next;  
-                playSong(list.get(currentIndex));  
-            }  
-            return;  
-        }  
-        currentIndex = (currentIndex + 1) % list.size();  
-        playSong(list.get(currentIndex));  
-    }  
-  
-    public void playPrevious() {  
-        List<Song> list = playlist.getValue();  
-        if (list == null || list.isEmpty()) return;  
-        Integer mode = playMode.getValue();  
-        if (mode != null && mode == MODE_SHUFFLE && list.size() > 1) {  
-            int prev;  
-            do {  
-                prev = random.nextInt(list.size());  
-            } while (prev == currentIndex);  
-            currentIndex = prev;  
-        } else {  
-            currentIndex = (currentIndex - 1 + list.size()) % list.size();  
-        }  
-        playSong(list.get(currentIndex));  
-    }  
-  
-    public LiveData<Integer> getPlayMode() { return playMode; }  
-  
-    public void cyclePlayMode() {  
-        Integer mode = playMode.getValue();  
-        int next = ((mode != null ? mode : MODE_SEQUENTIAL) + 1) % 3;  
-        playMode.setValue(next);  
-        PlaylistStore.saveMode(getApplication(), next);  
+    public void playNext() {
+        playNextInternal(false);
+    }
+
+    private void playNextInternal(boolean autoAdvance) {
+        List<Song> list = playlist.getValue();
+        if (list == null || list.isEmpty()) return;
+
+        Integer mode = playMode.getValue();
+        if (mode != null && mode == MODE_REPEAT_ONE && autoAdvance) {
+            playSong(list.get(Math.max(currentIndex, 0)));
+            return;
+        }
+        if (mode != null && mode == MODE_SHUFFLE) {
+            if (list.size() == 1) {
+                playSong(list.get(0));
+            } else {
+                int next;
+                do {
+                    next = random.nextInt(list.size());
+                } while (next == currentIndex);
+                currentIndex = next;
+                playSong(list.get(currentIndex));
+            }
+            return;
+        }
+        currentIndex = (currentIndex + 1) % list.size();
+        playSong(list.get(currentIndex));
+    }
+
+    public void playPrevious() {
+        List<Song> list = playlist.getValue();
+        if (list == null || list.isEmpty()) return;
+        Integer mode = playMode.getValue();
+        if (mode != null && mode == MODE_SHUFFLE && list.size() > 1) {
+            int prev;
+            do {
+                prev = random.nextInt(list.size());
+            } while (prev == currentIndex);
+            currentIndex = prev;
+        } else {
+            currentIndex = (currentIndex - 1 + list.size()) % list.size();
+        }
+        playSong(list.get(currentIndex));
+    }
+
+    public LiveData<Integer> getPlayMode() { return playMode; }
+
+    public void cyclePlayMode() {
+        Integer mode = playMode.getValue();
+        int next = ((mode != null ? mode : MODE_SEQUENTIAL) + 1) % 3;
+        playMode.setValue(next);
+        PlaylistStore.saveMode(getApplication(), next);
     }
 
     public void playSong(Song song) {
         List<Song> list = playlist.getValue();
-        if (list != null) {  
-            currentIndex = list.indexOf(song);  
-            PlaylistStore.saveIndex(getApplication(), currentIndex);  
+        if (list != null) {
+            currentIndex = list.indexOf(song);
+            PlaylistStore.saveIndex(getApplication(), currentIndex);
         }
         currentSong.setValue(song);
 
@@ -169,6 +191,8 @@ public class PlayerViewModel extends AndroidViewModel {
             playerManager.playUrl(song.getPlayUrl());
             return;
         }
+
+        playerManager.stop();
 
         if ("bilibili".equals(song.getSource())) {
             fetchBiliAndPlay(song);
@@ -179,6 +203,24 @@ public class PlayerViewModel extends AndroidViewModel {
         }
     }
 
+    private void acquireFetchWakeLock() {
+        releaseFetchWakeLock();
+        PowerManager pm = (PowerManager) getApplication()
+                .getSystemService(Context.POWER_SERVICE);
+        fetchWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
+                "maltmix:fetchUrl");
+        fetchWakeLock.acquire(60_000);
+    }
+
+    private void releaseFetchWakeLock() {
+        if (fetchWakeLock != null) {
+            if (fetchWakeLock.isHeld()) {
+                fetchWakeLock.release();
+            }
+            fetchWakeLock = null;
+        }
+    }
+
     // ---------- 网易云 ----------
 
     private void fetchNeteaseAndPlay(Song song) {
@@ -186,15 +228,19 @@ public class PlayerViewModel extends AndroidViewModel {
         NeteaseApiClient.getSongUrl(song.getId(), new NeteaseApiClient.SongUrlCallback() {
             @Override
             public void onSuccess(String url) {
-                isLoading.setValue(false);
-                song.setPlayUrl(url);
-                playerManager.playUrl(url);
+                mainHandler.post(() -> {
+                    isLoading.setValue(false);
+                    song.setPlayUrl(url);
+                    playerManager.playUrl(url);
+                });
             }
 
             @Override
             public void onFailure(String error) {
-                isLoading.setValue(false);
-                errorMessage.setValue(error);
+                mainHandler.post(() -> {
+                    isLoading.setValue(false);
+                    errorMessage.setValue(error);
+                });
             }
         });
     }
@@ -238,18 +284,22 @@ public class PlayerViewModel extends AndroidViewModel {
                     new BiliApi.VideoInfoCallback() {
                 @Override
                 public void onSuccess(String title, String cover, long fetchedCid) {
-                    if (fetchedCid <= 0) {
-                        isLoading.setValue(false);
-                        errorMessage.setValue("无法获取视频 cid：" + bvid);
-                        return;
-                    }
-                    doFetchBiliAudio(song, bvid, fetchedCid, auth);
+                    mainHandler.post(() -> {
+                        if (fetchedCid <= 0) {
+                            isLoading.setValue(false);
+                            errorMessage.setValue("无法获取视频 cid：" + bvid);
+                            return;
+                        }
+                        doFetchBiliAudio(song, bvid, fetchedCid, auth);
+                    });
                 }
 
                 @Override
                 public void onFailure(String error) {
-                    isLoading.setValue(false);
-                    errorMessage.setValue(error);
+                    mainHandler.post(() -> {
+                        isLoading.setValue(false);
+                        errorMessage.setValue(error);
+                    });
                 }
             });
         }
@@ -257,21 +307,26 @@ public class PlayerViewModel extends AndroidViewModel {
 
     private void doFetchBiliAudio(Song song, String bvid, long cid,
                                   BiliAuthManager auth) {
+        acquireFetchWakeLock();
         BiliApi.fetchAudioUrl(bvid, cid,
                 auth.getSessdata(), auth.getImgKey(), auth.getSubKey(),
                 auth.getBuvid3(),
                 new BiliApi.AudioUrlCallback() {
             @Override
             public void onSuccess(String audioUrl) {
-                isLoading.setValue(false);
-                song.setPlayUrl(audioUrl);
-                playerManager.playUrl(audioUrl);
+                mainHandler.post(() -> {
+                    isLoading.setValue(false);
+                    song.setPlayUrl(audioUrl);
+                    playerManager.playUrl(audioUrl);
+                });
             }
 
             @Override
             public void onFailure(String error) {
-                isLoading.setValue(false);
-                errorMessage.setValue(error);
+                mainHandler.post(() -> {
+                    isLoading.setValue(false);
+                    errorMessage.setValue(error);
+                });
             }
         });
     }
@@ -318,7 +373,7 @@ public class PlayerViewModel extends AndroidViewModel {
     public void addSong(Song song) {
         List<Song> list = new ArrayList<>(playlist.getValue());
         list.add(song);
-        playlist.setValue(list);  
+        playlist.setValue(list);
         PlaylistStore.saveList(getApplication(), list);
         if (list.size() == 1) {
             currentSong.setValue(song);
@@ -328,7 +383,7 @@ public class PlayerViewModel extends AndroidViewModel {
     public void removeSong(Song song) {
         List<Song> list = new ArrayList<>(playlist.getValue());
         list.remove(song);
-        playlist.setValue(list);  
+        playlist.setValue(list);
         PlaylistStore.saveList(getApplication(), list);
 
         Song current = currentSong.getValue();
@@ -341,10 +396,10 @@ public class PlayerViewModel extends AndroidViewModel {
             }
         }
     }
-    
+
     public void setPlaylist(List<Song> songs) {
         List<Song> list = new ArrayList<>(songs);
-        playlist.setValue(list);  
+        playlist.setValue(list);
         PlaylistStore.saveList(getApplication(), list);
         if (!list.isEmpty()) {
             currentIndex = 0;

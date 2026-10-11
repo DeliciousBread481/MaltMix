@@ -34,8 +34,8 @@ public class LogDialog {
         show(context, "错误", message);
     }
 
-    public static void toast(Context context, String message) {  
-        if (context == null) return;  
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show();  
+    public static void toast(Context context, String message) {
+        if (context == null) return;
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
     }
 }

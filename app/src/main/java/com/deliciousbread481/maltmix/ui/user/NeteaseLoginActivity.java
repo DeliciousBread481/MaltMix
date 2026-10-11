@@ -42,9 +42,9 @@ public class NeteaseLoginActivity extends AppCompatActivity {
         settings.setSupportMultipleWindows(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        settings.setUserAgentString(  
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "  
-                        + "AppleWebKit/537.36 (KHTML, like Gecko) "  
+        settings.setUserAgentString(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                        + "AppleWebKit/537.36 (KHTML, like Gecko) "
                         + "Chrome/120.0.0.0 Safari/537.36");
 
         CookieManager.getInstance().setAcceptCookie(true);
@@ -92,16 +92,16 @@ public class NeteaseLoginActivity extends AppCompatActivity {
 
         webView.loadUrl("https://music.163.com/login");
     }
-    
-    private void tryAutoSaveCookie() {  
-        String cookies = CookieManager.getInstance().getCookie("https://music.163.com");  
-        if (cookies != null && cookies.contains("MUSIC_U=")) {  
-            if (saveCookieFromWebView()) {  
-                Toast.makeText(this, "网易云登录成功", Toast.LENGTH_SHORT).show();  
-                setResult(RESULT_OK);  
-                finish();  
-            }  
-        }  
+
+    private void tryAutoSaveCookie() {
+        String cookies = CookieManager.getInstance().getCookie("https://music.163.com");
+        if (cookies != null && cookies.contains("MUSIC_U=")) {
+            if (saveCookieFromWebView()) {
+                Toast.makeText(this, "网易云登录成功", Toast.LENGTH_SHORT).show();
+                setResult(RESULT_OK);
+                finish();
+            }
+        }
     }
 
     private boolean saveCookieFromWebView() {
@@ -122,7 +122,7 @@ public class NeteaseLoginActivity extends AppCompatActivity {
                 "versioncode", "mobilename", "buildver", "resolution",
                 "os", "channel", "requestId", "NMTID", "__remember_me"
         };
-    
+
         for (String part : rawCookie.split(";")) {
             String trimmed = part.trim();
             for (String key : keepKeys) {
