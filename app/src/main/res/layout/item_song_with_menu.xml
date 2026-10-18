@@ -29,21 +29,21 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <ImageView  
-        android:id="@+id/btnDrag"  
-        android:layout_width="40dp"  
-        android:layout_height="40dp"  
-        android:contentDescription="拖动"  
-        android:padding="8dp"  
-        android:src="@drawable/ic_drag_handle"  
-        android:visibility="gone" />  
-  
-    <ImageButton  
-        android:id="@+id/btnMenu"  
-        android:layout_width="40dp"  
-        android:layout_height="40dp"  
-        android:background="?attr/selectableItemBackgroundBorderless"  
-        android:contentDescription="更多"  
-        android:padding="8dp"  
+    <ImageView
+        android:id="@+id/btnDrag"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:contentDescription="拖动"
+        android:padding="8dp"
+        android:src="@drawable/ic_drag_handle"
+        android:visibility="gone" />
+
+    <ImageButton
+        android:id="@+id/btnMenu"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="更多"
+        android:padding="8dp"
         android:src="@drawable/ic_more_vert" />
 </LinearLayout>

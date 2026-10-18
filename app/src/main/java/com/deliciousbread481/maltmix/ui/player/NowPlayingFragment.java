@@ -14,6 +14,8 @@ import android.widget.SeekBar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.media3.common.C;
 import androidx.media3.common.Player;
@@ -78,6 +80,14 @@ public class NowPlayingFragment extends Fragment {
 
         binding.textSongName.setSelected(true);
         binding.textArtist.setSelected(true);
+
+        ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
+            int bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            int base = (int) (24 * getResources().getDisplayMetrics().density);
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(),
+                    v.getPaddingRight(), base + bottom);
+            return insets;
+        });
 
         playerViewModel.getCurrentSong().observe(getViewLifecycleOwner(), song -> {
             if (song != null) {

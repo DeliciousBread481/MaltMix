@@ -4,15 +4,22 @@
      xmlns:app="http://schemas.android.com/apk/res-auto"
      android:layout_height="match_parent"
      android:layout_width="match_parent"
+     android:clipToPadding="false"
+     android:background="@color/background"
      android:gravity="center"
-     android:padding="24dp"
+     android:paddingLeft="32dp"
+     android:paddingRight="32dp"
+     android:paddingTop="24dp"
+     android:paddingBottom="24dp"
      android:orientation="vertical">
 
     <androidx.cardview.widget.CardView
-         android:layout_height="240dp"
-         android:layout_width="240dp"
-         app:cardElevation="6dp"
-         app:cardCornerRadius="16dp">
+         android:layout_height="260dp"
+         android:layout_width="260dp"
+         app:cardBackgroundColor="@color/surface"
+         app:cardElevation="4dp"
+         app:cardUseCompatPadding="true"
+         app:cardCornerRadius="36dp">
 
         <ImageView
              android:layout_height="match_parent"
@@ -31,6 +38,7 @@
          android:marqueeRepeatLimit="marquee_forever"
          android:textSize="22sp"
          android:singleLine="true"
+         android:textColor="@color/text_primary"
          android:layout_marginTop="24dp"
          android:id="@+id/textSongName"
          android:text="歌名"
@@ -40,15 +48,18 @@
          android:layout_height="wrap_content"
          android:layout_width="match_parent"
          android:gravity="center_vertical"
+         android:clipToPadding="false"
+         android:layout_marginLeft="4dp"
+         android:layout_marginRight="4dp"
          android:orientation="horizontal"
          android:layout_marginTop="12dp">
 
         <ImageButton
              android:layout_height="44dp"
              android:layout_width="44dp"
-             android:contentDescription="播放顺序"
-             android:src="@drawable/ic_repeat"
-             android:background="?attr/selectableItemBackgroundBorderless"
+             android:src="@drawable/ic_shuffle"
+             android:background="@drawable/bg_btn_square"
+             android:tint="@color/primary"
              android:id="@+id/btnPlayMode" />
 
         <com.deliciousbread481.maltmix.ui.widget.MarqueeTextView
@@ -59,7 +70,7 @@
              android:marqueeRepeatLimit="marquee_forever"
              android:textSize="16sp"
              android:singleLine="true"
-             android:textColor="#666666"
+             android:textColor="@color/text_secondary"
              android:layout_weight="1"
              android:id="@+id/textArtist"
              android:text="歌手" />
@@ -67,9 +78,9 @@
         <ImageButton
              android:layout_height="44dp"
              android:layout_width="44dp"
-             android:contentDescription="选项"
              android:src="@drawable/ic_more_vert"
-             android:background="?attr/selectableItemBackgroundBorderless"
+             android:background="@drawable/bg_btn_square"
+             android:tint="@color/primary"
              android:id="@+id/btnMore" />
 
     </LinearLayout>
@@ -78,6 +89,8 @@
          android:layout_height="wrap_content"
          android:layout_width="match_parent"
          android:gravity="center_vertical"
+         android:layout_marginLeft="4dp"
+         android:layout_marginRight="4dp"
          android:orientation="horizontal"
          android:layout_marginTop="16dp">
 
@@ -85,23 +98,26 @@
              android:layout_height="wrap_content"
              android:layout_width="wrap_content"
              android:textSize="12sp"
-             android:textColor="#888888"
+             android:textColor="@color/text_secondary"
              android:id="@+id/textPosition"
              android:text="0:00" />
 
         <SeekBar
-             android:layout_height="wrap_content"
+             android:layout_height="24dp"
              android:layout_width="0dp"
              android:max="1000"
-             android:layout_marginHorizontal="8dp"
+             android:layout_marginLeft="8dp"
+             android:layout_marginRight="8dp"
              android:layout_weight="1"
+             android:progressDrawable="@drawable/seekbar_track"
+             android:thumb="@drawable/seekbar_thumb"
              android:id="@+id/seekBar" />
 
         <TextView
              android:layout_height="wrap_content"
              android:layout_width="wrap_content"
              android:textSize="12sp"
-             android:textColor="#888888"
+             android:textColor="@color/text_secondary"
              android:id="@+id/textDuration"
              android:text="0:00" />
 
@@ -109,8 +125,12 @@
 
     <LinearLayout
          android:layout_height="wrap_content"
-         android:layout_width="wrap_content"
+         android:layout_width="match_parent"
          android:gravity="center"
+         android:clipChildren="false"
+         android:clipToPadding="false"
+         android:paddingTop="12dp"
+         android:paddingBottom="12dp"
          android:orientation="horizontal"
          android:layout_marginTop="24dp">
 
@@ -118,22 +138,29 @@
              android:layout_height="56dp"
              android:layout_width="56dp"
              android:src="@drawable/ic_skip_previous"
-             android:background="?attr/selectableItemBackgroundBorderless"
+             android:background="@drawable/btn_circle_blue"
+             android:tint="@color/primary"
+             android:elevation="1dp"
              android:id="@+id/btnPrevious" />
 
         <ImageButton
-             android:layout_height="72dp"
-             android:layout_width="72dp"
+             android:layout_height="80dp"
+             android:layout_width="80dp"
              android:src="@drawable/ic_play"
-             android:background="?attr/selectableItemBackgroundBorderless"
-             android:layout_marginHorizontal="24dp"
+             android:background="@drawable/btn_play_big"
+             android:tint="@color/primary"
+             android:elevation="2dp"
+             android:layout_marginLeft="24dp"
+             android:layout_marginRight="24dp"
              android:id="@+id/btnPlayPause" />
 
         <ImageButton
              android:layout_height="56dp"
              android:layout_width="56dp"
              android:src="@drawable/ic_skip_next"
-             android:background="?attr/selectableItemBackgroundBorderless"
+             android:background="@drawable/btn_circle_blue"
+             android:tint="@color/primary"
+             android:elevation="1dp"
              android:id="@+id/btnNext" />
 
     </LinearLayout>
