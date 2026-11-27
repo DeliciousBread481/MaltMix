@@ -6,16 +6,16 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 
-import android.graphics.Bitmap;  
-import android.graphics.drawable.Drawable;  
-import android.util.Log;  
-  
-import androidx.annotation.Nullable;  
-  
-import com.bumptech.glide.Glide;  
-import com.bumptech.glide.load.model.GlideUrl;  
-import com.bumptech.glide.load.model.LazyHeaders;  
-import com.bumptech.glide.request.target.CustomTarget;  
+import android.graphics.Bitmap;
+import android.graphics.drawable.Drawable;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
+
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.model.GlideUrl;
+import com.bumptech.glide.load.model.LazyHeaders;
+import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
 
 import androidx.annotation.NonNull;
@@ -47,6 +47,24 @@ public class PlayerViewModel extends AndroidViewModel {
         return instance;
     }
 
+    public static class BiliAddPending {
+        public final String bvid;
+        public final String title;
+        public final String cover;
+        public final List<BiliApi.Page> pages;
+
+        public BiliAddPending(String bvid, String title, String cover,
+                              List<BiliApi.Page> pages) {
+            this.bvid = bvid;
+            this.title = title;
+            this.cover = cover;
+            this.pages = pages;
+        }
+    }
+
+    private final MutableLiveData<BiliAddPending> biliAddPending = new MutableLiveData<>();
+    public LiveData<BiliAddPending> getBiliAddPending() { return biliAddPending; }
+
     public static final int MODE_SEQUENTIAL = 0;
     public static final int MODE_SHUFFLE = 1;
     public static final int MODE_REPEAT_ONE = 2;
@@ -57,6 +75,8 @@ public class PlayerViewModel extends AndroidViewModel {
     private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
     private final MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);
     private final MutableLiveData<Integer> playMode = new MutableLiveData<>(MODE_SEQUENTIAL);
+    public LiveData<Boolean> getBeatPulse() { return beatPulse; }
+    public LiveData<Integer> getDetectedBpm() { return detectedBpm; }
 
     private PowerManager.WakeLock fetchWakeLock;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -64,6 +84,8 @@ public class PlayerViewModel extends AndroidViewModel {
     private final PlayerManager playerManager;
     private final Random random = new Random();
     private int currentIndex = -1;
+    private final MutableLiveData<Boolean> beatPulse = new MutableLiveData<>(false);
+    private final MutableLiveData<Integer> detectedBpm = new MutableLiveData<>(118);
     private boolean neteaseRefetched;
 
     public PlayerManager getPlayerManager() { return playerManager; }
@@ -85,6 +107,9 @@ public class PlayerViewModel extends AndroidViewModel {
 
             @Override
             public void onPlaybackStateChanged(int playbackState) {
+                if (playbackState == Player.STATE_READY) {
+                    releaseFetchWakeLock();
+                }
                 if (playbackState == Player.STATE_ENDED) {
                     playNextInternal(true);
                 }
@@ -191,100 +216,100 @@ public class PlayerViewModel extends AndroidViewModel {
         PlaylistStore.saveMode(getApplication(), next);
     }
 
-    public void playSong(Song song) {  
-        List<Song> list = playlist.getValue();  
-        if (list != null) {  
-            currentIndex = list.indexOf(song);  
-            PlaylistStore.saveIndex(getApplication(), currentIndex);  
-        }  
-        currentSong.setValue(song);  
-  
-        if (song.getPlayUrl() != null && !song.getPlayUrl().isEmpty()) {  
-            playerManager.playUrl(song.getPlayUrl());  
-            loadCoverForNotification(song);  
-            return;  
-        }  
-  
-        playerManager.stop();  
-        loadCoverForNotification(song);  
-  
-        if ("bilibili".equals(song.getSource())) {  
-            fetchBiliAndPlay(song);  
-        } else if ("netease".equals(song.getSource())) {  
-            fetchNeteaseAndPlay(song);  
-        } else {  
-            errorMessage.setValue("暂不支持的音源：" + song.getSource());  
-        }  
+    public void playSong(Song song) {
+        List<Song> list = playlist.getValue();
+        if (list != null) {
+            currentIndex = list.indexOf(song);
+            PlaylistStore.saveIndex(getApplication(), currentIndex);
+        }
+        currentSong.setValue(song);
+
+        if (song.getPlayUrl() != null && !song.getPlayUrl().isEmpty()) {
+            playerManager.playUrl(song.getPlayUrl());
+            loadCoverForNotification(song);
+            return;
+        }
+
+        playerManager.stop();
+        loadCoverForNotification(song);
+
+        if ("bilibili".equals(song.getSource())) {
+            fetchBiliAndPlay(song);
+        } else if ("netease".equals(song.getSource())) {
+            fetchNeteaseAndPlay(song);
+        } else {
+            errorMessage.setValue("暂不支持的音源：" + song.getSource());
+        }
     }
-    
-    private void loadCoverForNotification(Song song) {  
-        try {  
-            playerManager.setMetadata(song.getTitle(), song.getArtist());  
-            String coverUrl = song.getCoverUrl();  
-            if (coverUrl == null || coverUrl.isEmpty()) {  
-                return;  
-            }  
-            String httpsUrl = coverUrl.replace("http://", "https://");  
-            GlideUrl glideUrl = new GlideUrl(httpsUrl,  
-                    new LazyHeaders.Builder()  
-                            .addHeader("Referer", "https://www.bilibili.com/")  
-                            .addHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "  
-                                    + "AppleWebKit/537.36 (KHTML, like Gecko) "  
-                                    + "Chrome/120.0.0.0 Safari/537.36")  
-                            .build());  
-            Glide.with(getApplication())  
-                    .asBitmap()  
-                    .load(glideUrl)  
-                    .into(new CustomTarget<Bitmap>() {  
-                        @Override  
-                        public void onResourceReady(@NonNull Bitmap resource,  
-                                @Nullable Transition<? super Bitmap> transition) {  
-                            playerManager.setCover(resource);  
-                        }  
-  
-                        @Override  
-                        public void onLoadCleared(@Nullable Drawable placeholder) {  
-                        }  
-                    });  
-        } catch (Exception e) {  
-            Log.e("PlayerViewModel", "loadCoverForNotification failed", e);  
-        }  
+
+    private void loadCoverForNotification(Song song) {
+        try {
+            playerManager.setMetadata(song.getTitle(), song.getArtist(), song.getSource());
+            String coverUrl = song.getCoverUrl();
+            if (coverUrl == null || coverUrl.isEmpty()) {
+                return;
+            }
+            String httpsUrl = coverUrl.replace("http://", "https://");
+            GlideUrl glideUrl = new GlideUrl(httpsUrl,
+                    new LazyHeaders.Builder()
+                            .addHeader("Referer", "https://www.bilibili.com/")
+                            .addHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                                    + "AppleWebKit/537.36 (KHTML, like Gecko) "
+                                    + "Chrome/120.0.0.0 Safari/537.36")
+                            .build());
+            Glide.with(getApplication())
+                    .asBitmap()
+                    .load(glideUrl)
+                    .into(new CustomTarget<Bitmap>() {
+                        @Override
+                        public void onResourceReady(@NonNull Bitmap resource,
+                                @Nullable Transition<? super Bitmap> transition) {
+                            playerManager.setCover(resource);
+                        }
+
+                        @Override
+                        public void onLoadCleared(@Nullable Drawable placeholder) {
+                        }
+                    });
+        } catch (Exception e) {
+            Log.e("PlayerViewModel", "loadCoverForNotification failed", e);
+        }
     }
-    
-    private void playWithMetadata(Song song, String url) {  
-        playerManager.setMetadata(song.getTitle(), song.getArtist());  
-        playerManager.playUrl(url);  
-  
-        String coverUrl = song.getCoverUrl();  
-        if (coverUrl == null || coverUrl.isEmpty()) {  
-            return;  
-        }  
-        String httpsUrl = coverUrl.replace("http://", "https://");  
-        GlideUrl glideUrl = new GlideUrl(httpsUrl,  
-                new LazyHeaders.Builder()  
-                        .addHeader("Referer", "https://www.bilibili.com/")  
-                        .addHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "  
-                                + "AppleWebKit/537.36 (KHTML, like Gecko) "  
-                                + "Chrome/120.0.0.0 Safari/537.36")  
-                        .build());  
-        Glide.with(getApplication())  
-                .asBitmap()  
-                .load(glideUrl)  
-                .into(new CustomTarget<Bitmap>() {  
-                    @Override  
-                    public void onResourceReady(@NonNull Bitmap resource,  
-                            @Nullable Transition<? super Bitmap> transition) {  
-                        playerManager.setCover(resource);  
-                    }  
-  
-                    @Override  
-                    public void onLoadFailed(@Nullable Drawable errorDrawable) {  
-                    }  
-  
-                    @Override  
-                    public void onLoadCleared(@Nullable Drawable placeholder) {  
-                    }  
-                });  
+
+    private void playWithMetadata(Song song, String url) {
+        playerManager.setMetadata(song.getTitle(), song.getArtist(), song.getSource());
+        playerManager.playUrl(url);
+
+        String coverUrl = song.getCoverUrl();
+        if (coverUrl == null || coverUrl.isEmpty()) {
+            return;
+        }
+        String httpsUrl = coverUrl.replace("http://", "https://");
+        GlideUrl glideUrl = new GlideUrl(httpsUrl,
+                new LazyHeaders.Builder()
+                        .addHeader("Referer", "https://www.bilibili.com/")
+                        .addHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                                + "AppleWebKit/537.36 (KHTML, like Gecko) "
+                                + "Chrome/120.0.0.0 Safari/537.36")
+                        .build());
+        Glide.with(getApplication())
+                .asBitmap()
+                .load(glideUrl)
+                .into(new CustomTarget<Bitmap>() {
+                    @Override
+                    public void onResourceReady(@NonNull Bitmap resource,
+                            @Nullable Transition<? super Bitmap> transition) {
+                        playerManager.setCover(resource);
+                    }
+
+                    @Override
+                    public void onLoadFailed(@Nullable Drawable errorDrawable) {
+                    }
+
+                    @Override
+                    public void onLoadCleared(@Nullable Drawable placeholder) {
+                    }
+                });
     }
 
     private void acquireFetchWakeLock() {
@@ -309,10 +334,12 @@ public class PlayerViewModel extends AndroidViewModel {
 
     private void fetchNeteaseAndPlay(Song song) {
         isLoading.setValue(true);
+        acquireFetchWakeLock();
         NeteaseApiClient.getSongUrl(song.getId(), new NeteaseApiClient.SongUrlCallback() {
             @Override
             public void onSuccess(String url) {
                 mainHandler.post(() -> {
+                    releaseFetchWakeLock();
                     isLoading.setValue(false);
                     song.setPlayUrl(url);
                     playWithMetadata(song, url);
@@ -322,6 +349,7 @@ public class PlayerViewModel extends AndroidViewModel {
             @Override
             public void onFailure(String error) {
                 mainHandler.post(() -> {
+                    releaseFetchWakeLock();
                     isLoading.setValue(false);
                     errorMessage.setValue(error);
                 });
@@ -358,6 +386,7 @@ public class PlayerViewModel extends AndroidViewModel {
         }
 
         isLoading.setValue(true);
+        acquireFetchWakeLock();
         BiliAuthManager auth = new BiliAuthManager(getApplication());
 
         if (cid > 0) {
@@ -366,10 +395,11 @@ public class PlayerViewModel extends AndroidViewModel {
             BiliApi.fetchVideoInfo(bvid,
                     auth.getSessdata(), auth.getImgKey(), auth.getSubKey(),
                     new BiliApi.VideoInfoCallback() {
-                @Override
-                public void onSuccess(String title, String cover, long fetchedCid) {
+               public void onSuccess(String title, String cover,
+                                      long fetchedCid, List<BiliApi.Page> pages) {
                     mainHandler.post(() -> {
                         if (fetchedCid <= 0) {
+                            releaseFetchWakeLock();
                             isLoading.setValue(false);
                             errorMessage.setValue("无法获取视频 cid：" + bvid);
                             return;
@@ -381,6 +411,7 @@ public class PlayerViewModel extends AndroidViewModel {
                 @Override
                 public void onFailure(String error) {
                     mainHandler.post(() -> {
+                        releaseFetchWakeLock();
                         isLoading.setValue(false);
                         errorMessage.setValue(error);
                     });
@@ -399,6 +430,7 @@ public class PlayerViewModel extends AndroidViewModel {
             @Override
             public void onSuccess(String audioUrl) {
                 mainHandler.post(() -> {
+                    releaseFetchWakeLock();
                     isLoading.setValue(false);
                     song.setPlayUrl(audioUrl);
                     playWithMetadata(song, audioUrl);
@@ -408,6 +440,7 @@ public class PlayerViewModel extends AndroidViewModel {
             @Override
             public void onFailure(String error) {
                 mainHandler.post(() -> {
+                    releaseFetchWakeLock();
                     isLoading.setValue(false);
                     errorMessage.setValue(error);
                 });
@@ -423,27 +456,22 @@ public class PlayerViewModel extends AndroidViewModel {
         BiliApi.fetchVideoInfo(bvid,
                 auth.getSessdata(), auth.getImgKey(), auth.getSubKey(),
                 new BiliApi.VideoInfoCallback() {
-            @Override
-            public void onSuccess(String title, String cover, long cid) {
+           public void onSuccess(String title, String cover, long cid,
+                                  List<BiliApi.Page> pages) {
                 isLoading.setValue(false);
+                if (pages.size() > 1) {
+                    biliAddPending.setValue(
+                            new BiliAddPending(bvid, title, cover, pages));
+                    return;
+                }
                 if (cid <= 0) {
                     errorMessage.setValue("无法获取 cid，video info 返回 cid=0"
                             + "\n\n标题：" + title
                             + "\n封面：" + cover);
                     return;
                 }
-                String id = bvid + ":" + cid;
-                List<Song> list = playlist.getValue();
-                if (list != null) {
-                    for (Song s : list) {
-                        if (s.getId().equals(id)) {
-                            errorMessage.setValue("列表中已存在该歌曲");
-                            return;
-                        }
-                    }
-                }
-                Song song = new Song(id, title, "B站UP主", cover, null, "bilibili");
-                addSong(song);
+                addBiliPage(new BiliAddPending(bvid, title, cover, pages),
+                        new BiliApi.Page(1, cid, ""));
             }
 
             @Override
@@ -452,6 +480,25 @@ public class PlayerViewModel extends AndroidViewModel {
                 errorMessage.setValue(error);
             }
         });
+    }
+
+    public void addBiliPage(BiliAddPending pending, BiliApi.Page page) {
+        String id = pending.bvid + ":" + page.cid;
+        List<Song> list = playlist.getValue();
+        if (list != null) {
+            for (Song s : list) {
+                if (s.getId().equals(id)) {
+                    errorMessage.setValue("列表中已存在该歌曲");
+                    biliAddPending.setValue(null);
+                    return;
+                }
+            }
+        }
+        String partTitle = (page.part != null && !page.part.isEmpty())
+                ? pending.title + " - " + page.part
+                : pending.title + " P" + page.page;
+        addSong(new Song(id, partTitle, "B站UP主", pending.cover, null, "bilibili"));
+        biliAddPending.setValue(null);
     }
 
     public void addSong(Song song) {

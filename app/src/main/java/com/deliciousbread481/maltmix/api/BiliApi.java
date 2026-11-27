@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 
 import okhttp3.Call;
@@ -43,8 +44,21 @@ public class BiliApi {
             22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11, 36, 20, 34, 44, 52
     };
 
+        public static class Page {
+        public final int page;
+        public final long cid;
+        public final String part;
+
+        public Page(int page, long cid, String part) {
+            this.page = page;
+            this.cid = cid;
+            this.part = part;
+        }
+    }
+
     public interface VideoInfoCallback {
-        void onSuccess(String title, String cover, long cid);
+        void onSuccess(String title, String cover, long cid,
+                       List<Page> pages);
         void onFailure(String error);
     }
 
@@ -207,16 +221,25 @@ public class BiliApi {
                                         + "\n\n【原始响应】\n" + body));
                         return;
                     }
-                    JSONObject data = json.getJSONObject("data");
+                                        JSONObject data = json.getJSONObject("data");
                     String title = data.getString("title");
                     String cover = data.getString("pic");
 
-                    long cid = data.optLong("cid", 0);
-                    if (cid <= 0) {
-                        JSONArray pages = data.optJSONArray("pages");
-                        if (pages != null && pages.length() > 0) {
-                            cid = pages.getJSONObject(0).optLong("cid", 0);
+                    List<Page> pageList = new ArrayList<>();
+                    JSONArray pages = data.optJSONArray("pages");
+                    if (pages != null) {
+                        for (int i = 0; i < pages.length(); i++) {
+                            JSONObject p = pages.getJSONObject(i);
+                            pageList.add(new Page(
+                                    p.optInt("page", i + 1),
+                                    p.optLong("cid", 0),
+                                    p.optString("part", "")));
                         }
+                    }
+
+                    long cid = data.optLong("cid", 0);
+                    if (cid <= 0 && !pageList.isEmpty()) {
+                        cid = pageList.get(0).cid;
                     }
 
                     if (cid <= 0) {
@@ -228,7 +251,8 @@ public class BiliApi {
                     }
 
                     final long finalCid = cid;
-                    mainHandler.post(() -> callback.onSuccess(title, cover, finalCid));
+                    mainHandler.post(() -> callback.onSuccess(
+                            title, cover, finalCid, pageList));
                 } catch (Exception e) {
                     mainHandler.post(() -> callback.onFailure(
                             "JSON 解析异常：" + e.getMessage()
@@ -444,23 +468,38 @@ public class BiliApi {
     }
 
     public static void fetchFavVideos(long mediaId, String sessdata,
+                                      String buvid3,
                                       FavVideoCallback callback) {
-        fetchFavVideosPage(mediaId, sessdata, 1, new ArrayList<>(), callback);
+        fetchFavVideosPage(mediaId, sessdata, buvid3, 1,
+                new ArrayList<>(), callback);
     }
 
     private static void fetchFavVideosPage(long mediaId, String sessdata,
+                                           String buvid3,
                                            int pn,
                                            List<com.deliciousbread481.maltmix.model.FavVideo> accumulated,
                                            FavVideoCallback callback) {
         String url = "https://api.bilibili.com/x/v3/fav/resource/list"
                 + "?media_id=" + mediaId
                 + "&pn=" + pn + "&ps=20&order=mtime&type=0&platform=web";
-        Request request = new Request.Builder()
+
+        StringBuilder cookieSb = new StringBuilder();
+        if (sessdata != null && !sessdata.isEmpty()) {
+            cookieSb.append("SESSDATA=").append(sessdata);
+        }
+        if (buvid3 != null && !buvid3.isEmpty()) {
+            if (cookieSb.length() > 0) cookieSb.append("; ");
+            cookieSb.append("buvid3=").append(buvid3);
+        }
+
+        Request.Builder builder = new Request.Builder()
                 .url(url)
                 .addHeader("Referer", REFERER)
-                .addHeader("User-Agent", UA)
-                .addHeader("Cookie", "SESSDATA=" + sessdata)
-                .build();
+                .addHeader("User-Agent", UA);
+        if (cookieSb.length() > 0) {
+            builder.addHeader("Cookie", cookieSb.toString());
+        }
+        Request request = builder.build();
 
         enqueueWithRetry(request, new Callback() {
             @Override
@@ -511,7 +550,10 @@ public class BiliApi {
                         }
                     }
                     if (hasMore && medias != null && medias.length() > 0) {
-                        fetchFavVideosPage(mediaId, sessdata, pn + 1, accumulated, callback);
+                        mainHandler.postDelayed(
+                                () -> fetchFavVideosPage(mediaId, sessdata, buvid3,
+                                        pn + 1, accumulated, callback),
+                                400);
                     } else {
                         mainHandler.post(() -> callback.onSuccess(accumulated));
                     }

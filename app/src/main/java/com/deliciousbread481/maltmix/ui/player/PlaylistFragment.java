@@ -49,6 +49,10 @@ public class PlaylistFragment extends Fragment {
         playerViewModel.getPlaylist().observe(getViewLifecycleOwner(), songs -> {
             adapter.submitList(songs);
         });
+
+        playerViewModel.getCurrentSong().observe(getViewLifecycleOwner(), song -> {
+            adapter.setCurrentSong(song);
+        });
     }
 
     @Override

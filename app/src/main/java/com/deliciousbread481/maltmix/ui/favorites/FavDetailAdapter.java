@@ -5,6 +5,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ListView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -15,6 +16,8 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.deliciousbread481.maltmix.R;
+import com.deliciousbread481.maltmix.api.BiliAuthManager;
+import com.deliciousbread481.maltmix.api.BiliApi;
 import com.deliciousbread481.maltmix.model.Song;
 import com.deliciousbread481.maltmix.util.LocalFavStore;
 import com.deliciousbread481.maltmix.util.LogDialog;
@@ -82,6 +85,62 @@ public class FavDetailAdapter extends RecyclerView.Adapter<FavDetailAdapter.View
         return new ViewHolder(v);
     }
 
+    interface SongConsumer {
+        void accept(Song song);
+    }
+
+    static void pickPageThen(Context ctx, Song song, SongConsumer next) {
+        BiliAuthManager auth = new BiliAuthManager(ctx);
+        String bvid = song.getId().split(":")[0];
+        BiliApi.fetchVideoInfo(bvid,
+                auth.getSessdata(), auth.getImgKey(), auth.getSubKey(),
+                new BiliApi.VideoInfoCallback() {
+            @Override
+            public void onSuccess(String title, String cover, long cid,
+                                  List<BiliApi.Page> pages) {
+                if (pages.size() <= 1) {
+                    next.accept(song);
+                    return;
+                }
+                showPagePicker(ctx, song, pages, next);
+            }
+
+            @Override
+            public void onFailure(String error) {
+                LogDialog.error(ctx, error);
+            }
+        });
+    }
+
+    static void showPagePicker(Context ctx, Song song, List<BiliApi.Page> pages,
+                               SongConsumer next) {
+        BottomSheetDialog sheet = new BottomSheetDialog(ctx);
+        View content = LayoutInflater.from(ctx)
+                .inflate(R.layout.bottom_sheet_pages, null);
+        sheet.setContentView(content);
+
+        ((TextView) content.findViewById(R.id.sheetPagesTitle))
+                .setText(song.getTitle());
+
+        List<String> labels = new ArrayList<>();
+        for (BiliApi.Page p : pages) {
+            labels.add("P" + p.page + "  " + (p.part.isEmpty() ? "（无标题）" : p.part));
+        }
+        ListView listView = content.findViewById(R.id.sheetPagesList);
+        listView.setAdapter(new android.widget.ArrayAdapter<>(ctx,
+                android.R.layout.simple_list_item_1, labels));
+        listView.setOnItemClickListener((parent, v, position, id) -> {
+            sheet.dismiss();
+            BiliApi.Page p = pages.get(position);
+            String bvid = song.getId().split(":")[0];
+            String newTitle = song.getTitle() + " - "
+                    + (p.part.isEmpty() ? "P" + p.page : p.part);
+            next.accept(new Song(bvid + ":" + p.cid, newTitle,
+                    song.getArtist(), song.getCoverUrl(), null, "bilibili"));
+        });
+        sheet.show();
+    }
+
     @Override
     public void onBindViewHolder(@NonNull ViewHolder h, int position) {
         Song song = songs.get(position);
@@ -118,7 +177,11 @@ public class FavDetailAdapter extends RecyclerView.Adapter<FavDetailAdapter.View
         content.findViewById(R.id.optionAddToFolder)
                 .setOnClickListener(v -> {
                     sheet.dismiss();
-                    showAddToFolderDialog(song);
+                    if ("bilibili".equals(song.getSource())) {
+                        pickPageThen(context, song, this::showAddToFolderDialog);
+                    } else {
+                        showAddToFolderDialog(song);
+                    }
                 });
 
         View optionRemove = content.findViewById(R.id.optionRemove);

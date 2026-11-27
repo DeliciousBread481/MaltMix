@@ -144,7 +144,9 @@ public class FavDetailActivity extends AppCompatActivity {
             LogDialog.error(this, "B站未登录");
             return;
         }
-        BiliApi.fetchFavVideos(mediaId, sessdata, new BiliApi.FavVideoCallback() {
+        BiliAuthManager auth = new BiliAuthManager(this);
+        BiliApi.fetchFavVideos(mediaId, auth.getSessdata(),
+                auth.getBuvid3(), new BiliApi.FavVideoCallback() {
             @Override
             public void onSuccess(List<FavVideo> videos) {
                 List<Song> songs = new ArrayList<>();

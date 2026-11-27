@@ -6,6 +6,7 @@ import android.view.ViewGroup;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -16,6 +17,13 @@ public class PlaylistAdapter extends ListAdapter<Song, PlaylistAdapter.ViewHolde
 
     private final PlayerViewModel viewModel;
     private final Runnable onSongClick;
+
+    private Song currentSong;
+
+    public void setCurrentSong(Song song) {
+        this.currentSong = song;
+        notifyDataSetChanged();
+    }
 
     private static final DiffUtil.ItemCallback<Song> DIFF_CALLBACK =
             new DiffUtil.ItemCallback<Song>() {
@@ -50,6 +58,20 @@ public class PlaylistAdapter extends ListAdapter<Song, PlaylistAdapter.ViewHolde
         Song song = getItem(position);
         holder.textSongName.setText(song.getTitle());
         holder.textArtist.setText(song.getArtist());
+
+        boolean isPlaying = currentSong != null
+                && currentSong.getId().equals(song.getId());
+        if (isPlaying) {
+            holder.itemView.setBackgroundResource(R.drawable.clay_card_inset);
+            holder.itemView.setElevation(0f);
+            holder.textSongName.setTextColor(0xFF4A3A14);
+        } else {
+            holder.itemView.setBackgroundResource(R.drawable.clay_card);
+            holder.itemView.setElevation(4f * holder.itemView.getResources()
+                    .getDisplayMetrics().density);
+            holder.textSongName.setTextColor(
+                    ContextCompat.getColor(holder.itemView.getContext(), R.color.text_primary));
+        }
 
         holder.btnRemove.setOnClickListener(v -> {
             int pos = holder.getBindingAdapterPosition();

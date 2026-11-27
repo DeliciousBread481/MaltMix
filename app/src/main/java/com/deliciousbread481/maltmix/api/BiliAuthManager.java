@@ -14,6 +14,11 @@ public class BiliAuthManager {
 
     private final SharedPreferences prefs;
 
+    private static final String KEY_BUVID3 = "buvid3";
+
+    public void setBuvid3(String v) { prefs.edit().putString(KEY_BUVID3, v).apply(); }
+    public String getBuvid3() { return prefs.getString(KEY_BUVID3, ""); }
+
     public BiliAuthManager(Context context) {
         prefs = context.getApplicationContext()
                 .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
@@ -57,13 +62,6 @@ public class BiliAuthManager {
                 .putString(KEY_IMG_KEY, imgKey)
                 .putString(KEY_SUB_KEY, subKey)
                 .apply();
-    }
-
-    public String getBuvid3() {
-        CookieManager cm = CookieManager.getInstance();
-        String cookies = cm.getCookie("https://www.bilibili.com");
-        if (cookies == null) return null;
-        return extractCookie(cookies, "buvid3");
     }
 
     public boolean isLoggedIn() {

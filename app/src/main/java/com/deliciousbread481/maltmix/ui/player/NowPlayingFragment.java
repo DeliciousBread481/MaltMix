@@ -1,10 +1,14 @@
 package com.deliciousbread481.maltmix.ui.player;
 
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +18,7 @@ import android.widget.SeekBar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
@@ -29,6 +34,7 @@ import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.deliciousbread481.maltmix.R;
 import com.deliciousbread481.maltmix.databinding.FragmentNowPlayingBinding;
+import com.deliciousbread481.maltmix.player.PlayerManager;
 import com.deliciousbread481.maltmix.model.Song;
 import com.deliciousbread481.maltmix.util.LocalFavStore;
 import com.deliciousbread481.maltmix.util.LogDialog;
@@ -81,13 +87,12 @@ public class NowPlayingFragment extends Fragment {
         binding.textSongName.setSelected(true);
         binding.textArtist.setSelected(true);
 
-        ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
-            int bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
-            int base = (int) (24 * getResources().getDisplayMetrics().density);
-            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(),
-                    v.getPaddingRight(), base + bottom);
-            return insets;
-        });
+        if (ContextCompat.checkSelfPermission(requireContext(),
+                android.Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{
+                    android.Manifest.permission.RECORD_AUDIO}, 1001);
+        }
 
         playerViewModel.getCurrentSong().observe(getViewLifecycleOwner(), song -> {
             if (song != null) {
@@ -223,6 +228,10 @@ public class NowPlayingFragment extends Fragment {
                                                    @NonNull DataSource dataSource,
                                                    boolean isFirstResource) {
                         Log.d(TAG, "封面加载成功，来源: " + dataSource);
+                        binding.imageCover.post(() -> {
+                            android.graphics.drawable.Drawable d =
+                                    binding.imageCover.getDrawable();
+                        });
                         return false;
                     }
                 })
@@ -275,12 +284,28 @@ public class NowPlayingFragment extends Fragment {
                 .show();
     }
 
+    private void tintSystemBars(int accent) {
+        if (getActivity() == null) return;
+        android.view.Window win = getActivity().getWindow();
+        TypedValue tv = new TypedValue();
+        requireContext().getTheme().resolveAttribute(
+                android.R.attr.colorBackground, tv, true);
+        int base = tv.data;
+        int blended = androidx.core.graphics.ColorUtils.blendARGB(
+                base, accent, 0.22f);
+        win.setStatusBarColor(blended);
+        win.setNavigationBarColor(blended);
+    }
+
     @Override
     public void onDestroyView() {
         super.onDestroyView();
         progressHandler.removeCallbacks(progressRunnable);
-        if (playerViewModel != null) {
-            playerViewModel.getPlayerManager().getPlayer().removeListener(durationListener);
+        if (getActivity() != null) {
+            getActivity().getWindow().setStatusBarColor(
+                    android.graphics.Color.TRANSPARENT);
+            getActivity().getWindow().setNavigationBarColor(
+                    android.graphics.Color.TRANSPARENT);
         }
         binding = null;
     }
