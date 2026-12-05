@@ -1,5 +1,6 @@
 package com.deliciousbread481.maltmix;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.View;
@@ -25,6 +26,7 @@ import com.deliciousbread481.maltmix.api.BiliAuthManager;
 import com.deliciousbread481.maltmix.api.NeteaseAuthManager;
 import com.deliciousbread481.maltmix.databinding.ActivityMainBinding;
 import com.google.android.material.navigation.NavigationView;
+import com.deliciousbread481.maltmix.util.SettingsStore;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -35,11 +37,15 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        SettingsStore.applyTheme(this);
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat controller =
                 new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
-        controller.setAppearanceLightStatusBars(true);
+        boolean night = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        controller.setAppearanceLightStatusBars(!night);
         setContentView(binding.getRoot());
 
         setSupportActionBar(binding.appBarMain.toolbar);
@@ -48,7 +54,7 @@ public class MainActivity extends AppCompatActivity {
         NavigationView navigationView = binding.navView;
 
         mAppBarConfiguration = new AppBarConfiguration.Builder(
-            R.id.nav_player)
+            R.id.nav_player, R.id.nav_settings)
             .setOpenableLayout(drawer)
             .build();
 

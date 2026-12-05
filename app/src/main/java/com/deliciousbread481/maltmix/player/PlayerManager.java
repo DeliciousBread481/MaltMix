@@ -3,6 +3,7 @@ package com.deliciousbread481.maltmix.player;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.media.audiofx.LoudnessEnhancer;
 import android.net.Uri;
 import android.util.Log;
 
@@ -41,6 +42,10 @@ public class PlayerManager {
     private String currentArtist = "正在播放";
     private Bitmap currentCover;
     private String currentSource = "";
+
+    private LoudnessEnhancer loudnessEnhancer;
+    private int enhancerSessionId = C.AUDIO_SESSION_ID_UNSET;
+    private float currentVolume = 1.0f;
 
     private PlayerManager(Context context) {
         appContext = context.getApplicationContext();
@@ -90,7 +95,14 @@ public class PlayerManager {
             public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_READY) {
                     retryCount = 0;
+                    applyVolume();
                 }
+            }
+
+            @Override
+            public void onAudioSessionIdChanged(int audioSessionId) {
+                releaseEnhancer();
+                applyVolume();
             }
 
             @Override
@@ -186,6 +198,48 @@ public class PlayerManager {
         player.play();
     }
 
+    public void setSongVolume(int percent) {
+        currentVolume = Math.max(0, Math.min(percent, 200)) / 100.0f;
+        applyVolume();
+    }
+
+    private void applyVolume() {
+        float linear = Math.min(currentVolume, 1.0f);
+        player.setVolume(linear);
+        int sessionId = player.getAudioSessionId();
+        if (sessionId == C.AUDIO_SESSION_ID_UNSET) {
+            return;
+        }
+        if (currentVolume > 1.0f) {
+            try {
+                if (loudnessEnhancer == null || enhancerSessionId != sessionId) {
+                    releaseEnhancer();
+                    loudnessEnhancer = new LoudnessEnhancer(sessionId);
+                    enhancerSessionId = sessionId;
+                }
+                int gainmB = (int) (2000.0 * Math.log10(currentVolume));
+                loudnessEnhancer.setTargetGain(gainmB);
+                loudnessEnhancer.setEnabled(true);
+            } catch (Exception e) {
+                Log.e("PlayerManager", "LoudnessEnhancer unavailable", e);
+                releaseEnhancer();
+            }
+        } else {
+            releaseEnhancer();
+        }
+    }
+
+    private void releaseEnhancer() {
+        if (loudnessEnhancer != null) {
+            try {
+                loudnessEnhancer.setEnabled(false);
+                loudnessEnhancer.release();
+            } catch (Exception ignored) {}
+            loudnessEnhancer = null;
+            enhancerSessionId = C.AUDIO_SESSION_ID_UNSET;
+        }
+    }
+
     public void togglePlayPause() {
         if (player.isPlaying()) {
             player.pause();
@@ -200,6 +254,7 @@ public class PlayerManager {
     }
 
     public void release() {
+        releaseEnhancer();
         if (player != null) {
             player.release();
         }

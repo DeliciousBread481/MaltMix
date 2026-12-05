@@ -14,6 +14,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.PopupMenu;
 import android.widget.SeekBar;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -38,6 +40,7 @@ import com.deliciousbread481.maltmix.player.PlayerManager;
 import com.deliciousbread481.maltmix.model.Song;
 import com.deliciousbread481.maltmix.util.LocalFavStore;
 import com.deliciousbread481.maltmix.util.LogDialog;
+import com.deliciousbread481.maltmix.util.VolumeStore;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.List;
@@ -256,6 +259,12 @@ public class NowPlayingFragment extends Fragment {
                     showAddToFolderDialog();
                 });
 
+        content.findViewById(R.id.optionVolume)
+                .setOnClickListener(v -> {
+                    sheet.dismiss();
+                    showVolumeDialog();
+                });
+
         sheet.show();
     }
 
@@ -281,6 +290,52 @@ public class NowPlayingFragment extends Fragment {
                                : "「" + arr[which] + "」里已有此歌曲");
                 })
                 .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void showVolumeDialog() {
+        Song song = playerViewModel.getCurrentSong().getValue();
+        if (song == null) {
+            LogDialog.warn(requireContext(), "当前没有正在播放的歌曲");
+            return;
+        }
+        LinearLayout layout = new LinearLayout(requireContext());
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        layout.setPadding(pad, pad / 2, pad, 0);
+
+        TextView label = new TextView(requireContext());
+        SeekBar seekBar = new SeekBar(requireContext());
+        seekBar.setMax(200);
+        seekBar.setProgress(playerViewModel.getCurrentSongVolume());
+        label.setText("音量：" + seekBar.getProgress() + "%");
+
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                label.setText("音量：" + progress + "%");
+                if (fromUser) {
+                    playerViewModel.setCurrentSongVolume(progress);
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {}
+        });
+
+        layout.addView(label);
+        layout.addView(seekBar);
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("音量调节")
+                .setView(layout)
+                .setPositiveButton("恢复默认", (d, w) ->
+                        playerViewModel.setCurrentSongVolume(
+                                VolumeStore.DEFAULT_VOLUME))
+                .setNegativeButton("完成", null)
                 .show();
     }
 

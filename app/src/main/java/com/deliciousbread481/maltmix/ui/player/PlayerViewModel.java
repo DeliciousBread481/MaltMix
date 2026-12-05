@@ -31,6 +31,7 @@ import com.deliciousbread481.maltmix.api.NeteaseAuthManager;
 import com.deliciousbread481.maltmix.model.Song;
 import com.deliciousbread481.maltmix.player.PlayerManager;
 import com.deliciousbread481.maltmix.util.PlaylistStore;
+import com.deliciousbread481.maltmix.util.VolumeStore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -226,6 +227,8 @@ public class PlayerViewModel extends AndroidViewModel {
 
         if (song.getPlayUrl() != null && !song.getPlayUrl().isEmpty()) {
             playerManager.playUrl(song.getPlayUrl());
+            playerManager.setSongVolume(
+                    VolumeStore.getVolume(getApplication(), song.getId()));
             loadCoverForNotification(song);
             return;
         }
@@ -279,6 +282,8 @@ public class PlayerViewModel extends AndroidViewModel {
     private void playWithMetadata(Song song, String url) {
         playerManager.setMetadata(song.getTitle(), song.getArtist(), song.getSource());
         playerManager.playUrl(url);
+        playerManager.setSongVolume(
+                VolumeStore.getVolume(getApplication(), song.getId()));
 
         String coverUrl = song.getCoverUrl();
         if (coverUrl == null || coverUrl.isEmpty()) {
@@ -540,5 +545,18 @@ public class PlayerViewModel extends AndroidViewModel {
             currentSong.setValue(null);
         }
         playerManager.stop();
+    }
+
+    public int getCurrentSongVolume() {
+        Song cur = currentSong.getValue();
+        if (cur == null) return VolumeStore.DEFAULT_VOLUME;
+        return VolumeStore.getVolume(getApplication(), cur.getId());
+    }
+
+    public void setCurrentSongVolume(int percent) {
+        Song cur = currentSong.getValue();
+        if (cur == null) return;
+        VolumeStore.setVolume(getApplication(), cur.getId(), percent);
+        playerManager.setSongVolume(percent);
     }
 }
